@@ -189,8 +189,8 @@ Triggers emergency assistance functionality.
 
 <h2>Live Demo</h2>
 
-'''bash
+```bash
 https://navigationassist.vercel.app
-'''
+```
 <h2>License</h2>
 This project is licensed under the MIT License.# NavAssist
