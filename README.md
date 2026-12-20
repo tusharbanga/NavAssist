@@ -1,197 +1,159 @@
+<div align="center">
 
-<h1 align="center">NAVASSIST</h1>
-<h3 align="center"> AI-Powered Smart Navigation Assistant for Visually Impaired Users
-</h3>
-<h2>Overview</h2>
-NavAssist is an AI-powered navigation and accessibility platform designed to help visually impaired individuals navigate safely, independently, and efficiently. The system combines Computer Vision, Real-Time Object Detection, Voice Assistance, GPS Navigation, Emergency Support, and Haptic Feedback to provide a hands-free navigation experience.
-The primary objective of NavAssist is to improve mobility, safety, and accessibility for visually impaired users through intelligent assistive technology.
+# NavAssist
 
-<h2>Features</h2>
-<h3>Smart Navigation</h3>
+**Voice-guided navigation and camera-based object alerts for people with visual impairments**
 
-* Real-time route guidance
-* Turn-by-turn navigation assistance
-* Destination search functionality
-* Dynamic route updates
+[![Open NavAssist](https://img.shields.io/badge/Open_web_app-155E75?style=for-the-badge&logo=vercel&logoColor=white)](https://navigationassist.vercel.app/)
 
-<h3>AI Object Detection</h3>
+[How it works](#how-it-works) · [Architecture](#architecture) · [Local setup](#local-setup) · [API examples](#api-examples)
 
-* YOLOv8-powered obstacle detection
-* Real-time camera analysis
-* Detection of pedestrians, vehicles, poles, stairs, and obstacles
-* Audio alerts for detected objects
+</div>
 
-<h3>Voice Assistant</h3>
+NavAssist combines voice input, walking directions and object detection in a browser. The interface turns selected camera detections into short spoken cues and vibration patterns so users can get feedback without continuously watching a screen.
 
-* Speech-to-Text command recognition
-* Text-to-Speech navigation responses
-* Hands-free interaction
-* Voice-based destination input
+> [!IMPORTANT]
+> NavAssist is an accessibility prototype. It cannot establish that a path is clear or measure an obstacle’s distance. The SOS endpoints currently log requests and return acknowledgments. They do not contact emergency services or notify a trusted contact.
 
-<h3>Emergency Assistance</h3>
+## How it works
 
-* SOS emergency trigger
-* Emergency alert functionality
-* Quick-access emergency services module
+| Interaction | What happens |
+| --- | --- |
+| Speak a destination | The browser captures speech. The command parser recognizes phrases such as “Navigate to Central Park” and extracts the destination. |
+| Review a route | The interface uses location and mapping services to display a route. The backend provides walking directions and step updates. |
+| Scan the surroundings | The browser captures individual frames and uploads them to FastAPI. OpenCV decodes each image and YOLOv8n detects objects. |
+| Receive a cue | The interface prioritizes a central detection, announces its position and triggers a vibration pattern on supported devices. |
 
-<h3>Haptic Feedback</h3>
+### From camera frame to spoken cue
 
-* Vibration-based navigation alerts
-* Obstacle proximity notifications
-* Direction-based feedback system
+Imagine a frame contains a person near the left edge and another object directly ahead. Reading every detection aloud would make the next cue harder to hear. NavAssist selects one result, gives priority to the center of the frame, and suppresses consecutive repeats of the same label and position.
 
-<h3>Location Tracking</h3>
+The [backend](./backend/main.py) filters low-confidence detections and small bounding boxes. It then uses the horizontal center of each remaining box to assign a direction.
 
-* Real-time GPS tracking
-* Route monitoring
-* Live location updates
+| Box center as a percentage of frame width | Direction | Example at 1,000 px |
+| --- | --- | --- |
+| Below 35% | Slightly left | 200 px |
+| 35% to 65%, inclusive | Ahead | 500 px |
+| Above 65% | Slightly right | 800 px |
 
-<h3>Accessibility-Focused Design</h3>
+The [React screen](./frontend/src/pages/MainScreen.tsx) samples frames every 1.5 seconds while detection is active. An empty result means no object passed the filters in that frame. It does not guarantee a clear path.
 
-* Voice-first interaction model
-* Minimal visual dependency
-* User-friendly accessible interface
+## Architecture
 
-![System Architecture](assets/1.png)
+![NavAssist architecture showing the React interface, FastAPI services, mapping, speech and device feedback](./assets/1.png)
 
-<h2>Technology Stack</h2>
+### Camera data flow
 
-<h3>Frontend</h3>
+```mermaid
+flowchart TD
+    A[Browser camera] --> B[React frame capture]
+    B -->|Multipart image| C[FastAPI /detect-image]
+    C --> D[OpenCV image decoding]
+    D --> E[YOLOv8n inference]
+    E --> F[Filter boxes and assign directions]
+    F -->|Object labels and positions| G[React alert selection]
+    G -->|New cue| H[Speech synthesis]
+    G -->|Supported device| I[Vibration pattern]
+```
 
-* React
-* TypeScript
-* Vite
-* Tailwind CSS
+| Component | Source |
+| --- | --- |
+| React, TypeScript and Vite | [Main screen](./frontend/src/pages/MainScreen.tsx) · [API client](./frontend/src/lib/api.ts) |
+| Browser capabilities | [Speech](./frontend/src/hooks/useSpeech.ts) · [Camera](./frontend/src/hooks/useCamera.ts) · [Location](./frontend/src/hooks/useLocation.ts) · [Vibration](./frontend/src/hooks/useVibration.ts) |
+| Maps and navigation | [Map view](./frontend/src/components/MapSection.tsx) · [Navigation steps](./frontend/src/components/NavigationSteps.tsx) |
+| Authentication | [Firebase setup](./frontend/src/lib/firebase.ts) · [Auth context](./frontend/src/contexts/AuthContext.tsx) |
+| Python, FastAPI, OpenCV and Ultralytics | [API and detection logic](./backend/main.py) · [Dependencies](./backend/requirements.txt) |
 
-<h3>Backend</h3>
+<details>
+<summary><strong>Explore the repository structure</strong></summary>
 
-* FastAPI
-* Python
+![NavAssist repository structure with frontend, backend, model and asset directories](./assets/2.png)
 
-<h3>AI and Computer Vision</h3>
+Start with `frontend/src/pages/MainScreen.tsx` for user interactions and `backend/main.py` for registered endpoints. The diagrams are conceptual overviews. Files under `backend/Future_modules/` are separate from the active API.
 
-* YOLOv8
-* OpenCV
-* NumPy
+</details>
 
-<h3>APIs and Services</h3>
+## Local setup
 
-* Google Maps API
-* Browser Geolocation API
-* Speech Recognition API
-* Text-to-Speech API
+Use Node.js with npm, Python 3.11, and a browser that supports the device features you want to try. Run the frontend and backend in separate terminals.
 
-![Project Structure](assets/2.png)
-
-<h2>Installation and Setup</h2>
-<h3>Clone the Repository</h3>
+### 1. Clone the repository
 
 ```bash
-git clone https://github.com/Tanishttha/NavAssist.git
+git clone https://github.com/tusharbanga/NavAssist.git
 cd NavAssist
 ```
-<h3>Backend Setup</h3>
-Navigate to the backend directory:
+
+### 2. Start FastAPI
+
+From the repository root on macOS or Linux, run
 
 ```bash
 cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
-Create a virtual environment:
-```bash
-python -m venv venv
-```
-<h3>Activate the virtual environment:</h3>
-macOS / Linux
 
-```bash
-source venv/bin/activate
-```
-Windows
+Start the server inside `backend/` so it can resolve the bundled `yolov8n.pt` weights. Open the [interactive API docs](http://localhost:8000/docs) to inspect the request formats.
 
-```bash
-venv\Scripts\activate
-```
-<h3>Install dependencies:</h3>
+### 3. Start the web app
 
-```bash
-pip install -r requirements.txt
-```
-<h3>Run the backend server:</h3>
-
-```bash
-uvicorn main:app --reload
-```
-<h3>Backend will be available at:</h3>
-
-```bash
-http://127.0.0.1:8000
-```
-<h3>Frontend Setup</h3>
-<h4>Open a new terminal:</h4>
+In a second terminal, start from the repository root.
 
 ```bash
 cd frontend
-```
-<h4>Install dependencies:</h4>
-
-```bash
 npm install
-```
-<h4>Run the development server:</h4>
-
-```bash
 npm run dev
 ```
-<h4>Frontend will be available at:</h4>
+
+Open [localhost:8080](http://localhost:8080). Grant camera, microphone and location access only for the features you want to try. For a camera demo, use a stationary device and a controlled scene.
+
+### 4. Configure a separate deployment
+
+- **Backend URL** — The [API client](./frontend/src/lib/api.ts) points to `http://localhost:8000`. Change `API_BASE` to your deployed HTTPS API before building a hosted frontend. A working web page alone does not confirm that detection or routing is connected.
+- **Maps** — Replace the embedded key in the route handler with `os.environ["GOOGLE_MAPS_API_KEY"]` and supply your own server-side credential. Setting the variable alone will not override the current literal.
+- **Firebase** — Configure your own Firebase project and authorized domains in the frontend. Restrict backend origins to your deployed client.
+- **Privacy** — Camera frames and location data can leave the browser. Review backend logging before testing with real users, especially for contact details and coordinates.
+
+## API examples
+
+### Parse a voice command
 
 ```bash
-http://localhost:8080
+curl -X POST http://localhost:8000/process-command \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Navigate to Central Park"}'
 ```
-<h3>API Endpoints</h3>
-<h4>Navigation</h4>
+
+Expected response
+
+```json
+{"intent":"NAVIGATE","destination":"central park"}
+```
+
+### Analyze a local image
+
+Replace the example path with an image you have permission to use.
 
 ```bash
-POST /navigation
+curl -X POST http://localhost:8000/detect-image \
+  -F "file=@/path/to/scene.jpg"
 ```
-Provides route guidance and navigation instructions.
-<h4>Voice Commands</h4>
+
+The response contains an `objects` array. Each entry combines a detected label with its horizontal position.
+
+## Development checks
+
+Run these commands from `frontend/` to lint the code, run the configured Vitest suite and build the production bundle.
 
 ```bash
-POST /command
+npm run lint
+npm test
+npm run build
 ```
-Processes user voice commands and generates responses.
-<h4>Emergency Services</h4>
 
-```bash
-POST /sos
-```
-Triggers emergency assistance functionality.
+---
 
-<h2>Workflow</h2>
-
-1. User enters a destination through voice or text input.
-2. Frontend sends the request to the FastAPI backend.
-3. Navigation Engine generates route instructions.
-4. Voice Service converts instructions into speech.
-5. YOLOv8 detects nearby obstacles using camera input.
-6. Haptic and audio alerts notify the user of hazards.
-7. Emergency module can be activated when assistance is required.
-
-<h2>Future Enhancements</h2>
-
-* Offline navigation support
-* Smart cane integration
-* Wearable device connectivity
-* Indoor navigation assistance
-* Multi-language voice support
-* Advanced obstacle prediction
-* Edge AI deployment for low-latency inference
-* Enhanced accessibility analytics
-
-<h2>Live Demo</h2>
-
-```bash
-https://navigationassist.vercel.app
-```
-<h2>License</h2>
-This project is licensed under the MIT License.# NavAssist
+Maintained by [Tushar Banga](https://github.com/tusharbanga)
